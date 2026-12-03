@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="it" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudioDose — Pomodoro per Francesco</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Transizioni fluide per il cambio di stato e tema */
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      transition: background-color 0.5s ease, color 0.4s ease;
+    }
+
+    /* Glassmorphism pulito e clinico */
+    .glass-card {
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      transition: border-color 0.4s ease, box-shadow 0.4s ease, background-color 0.4s ease;
+    }
+
+    /* Animazione morbida per il cambio frase */
+    @keyframes quoteFadeIn {
+      0% { opacity: 0; transform: translateY(6px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .animate-quote {
+      animation: quoteFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Bagliore di completamento capsula */
+    @keyframes capsuleGlow {
+      0%, 100% { filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.45)); transform: scale(1); }
+      50% { filter: drop-shadow(0 0 28px rgba(16, 185, 129, 0.85)); transform: scale(1.03); }
+    }
+    .capsule-completed {
+      animation: capsuleGlow 1.6s ease-in-out infinite;
+    }
+
+    /* Pulsazione leggera del badge di stato */
+    @keyframes softPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .dot-pulse {
+      animation: softPulse 1.5s ease-in-out infinite;
+    }
+
+    /* Nascondi frecce input number */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  </style>
+</head>
+
+<body id="app-body" class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 selection:bg-indigo-500/20 overflow-x-hidden">
+  <!-- Sfondo gradiente ambientale adattivo in base allo stato -->
+  <div id="ambient-bg" class="fixed inset-0 -z-10 pointer-events-none transition-all duration-700 bg-[radial-gradient(ellipse_at_top,_rgba(99,102,241,0.14),_transparent_60%)] dark:bg-[radial-gradient(ellipse_at_top,_rgba(99,102,241,0.22),_transparent_60%)]"></div>
+
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-8 flex flex-col min-h-screen">
+    
+    <!-- HEADER -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <!-- Logo / Brand -->
+      <div class="flex items-center gap-3">
+        <div id="brand-icon" class="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25 transition-colors duration-500">
+          <!-- Icona capsula minimal SVG -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/>
+            <path d="m8.5 8.5 7 7"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none">
+            Studio<span id="brand-accent" class="text-indigo-600 dark:text-indigo-400 transition-colors duration-500">Dose</span>
+          </h1>
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">Terapia d'urto per Francesco</p>
+        </div>
+      </div>
+
+      <!-- Azioni Header: Audio, Tema, Impostazioni -->
+      <div class="flex items-center gap-2">
+        <!-- Toggle Audio -->
+        <button id="btn-audio" type="button" title="Attiva/Disattiva suono" class="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm">
+          <svg id="icon-audio-on" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="icon-audio-off" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
+        <!-- Toggle Tema Chiaro/Scuro -->
+        <button id="btn-theme" type="button" title="Cambia tema chiaro/scuro" class="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm">
+          <svg id="icon-sun" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg id="icon-moon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <!-- Impostazioni -->
+        <button id="btn-settings" type="button" title="Impostazioni timer" class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm text-sm font-semibold">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span class="hidden sm:inline">Dosaggio</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- SELETTORE MODALITÀ POMODORO -->
+    <nav class="flex justify-center mb-6">
+      <div class="inline-flex p-1.5 rounded-2xl bg-slate-200/70 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-inner">
+        <button data-mode="study" class="mode-btn px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm">
+          Studio
+        </button>
+        <button data-mode="shortBreak" class="mode-btn px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">
+          Pausa Breve
+        </button>
+        <button data-mode="longBreak" class="mode-btn px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">
+          Pausa Lunga
+        </button>
+      </div>
+    </nav>
+
+    <!-- CARD PRINCIPALE: CAPSULA + TIMER + CONTROLLI -->
+    <main class="flex-1 flex flex-col gap-5">
+      <section id="main-card" class="glass-card rounded-3xl bg-white/80 dark:bg-slate-900/75 border border-slate-200/90 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-black/30 p-5 sm:p-8">
+        
+        <!-- Riga superiore: Badge stato + Selettore Principio Attivo -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <!-- Stato corrente -->
+          <div id="status-badge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30 transition-colors duration-400">
+            <span id="status-dot" class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            <span id="status-label">In attesa</span>
+          </div>
+
+          <!-- Selettore Principio Attivo (colore polvere) -->
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 hidden sm:inline">Principio attivo:</span>
+            <div class="flex items-center gap-1.5" role="radiogroup" aria-label="Colore principio attivo">
+              <button data-drug="blue" title="Blu Concentrazione" class="drug-btn w-6 h-6 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-400 ring-2 ring-offset-2 ring-blue-500 dark:ring-offset-slate-900 transition-transform hover:scale-110"></button>
+              <button data-drug="emerald" title="Verde Speranza" class="drug-btn w-6 h-6 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-300 ring-offset-2 dark:ring-offset-slate-900 transition-transform hover:scale-110 opacity-75 hover:opacity-100"></button>
+              <button data-drug="rose" title="Rosso Urgenza" class="drug-btn w-6 h-6 rounded-full bg-gradient-to-tr from-rose-600 to-orange-400 ring-offset-2 dark:ring-offset-slate-900 transition-transform hover:scale-110 opacity-75 hover:opacity-100"></button>
+              <button data-drug="violet" title="Viola Esame" class="drug-btn w-6 h-6 rounded-full bg-gradient-to-tr from-violet-600 to-fuchsia-400 ring-offset-2 dark:ring-offset-slate-900 transition-transform hover:scale-110 opacity-75 hover:opacity-100"></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- AREA CENTRALE: CAPSULA + DISPLAY TIMER -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+          
+          <!-- CAPSULA ANIMATA (Canvas + SVG Overlay) -->
+          <div class="md:col-span-5 flex flex-col items-center justify-center">
+            <div id="capsule-wrapper" class="relative w-40 h-72 sm:w-44 sm:h-80 flex items-center justify-center transition-transform duration-500">
+              <!-- Canvas per la polvere e le particelle che cadono -->
+              <canvas id="capsule-canvas" class="w-full h-full block"></canvas>
+
+              <!-- SVG Overlay: riflessi lucidi vetro/gelatina e linea di giunzione -->
+              <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 180 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="glassShineLeft" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="white" stop-opacity="0.55" />
+                    <stop offset="100%" stop-color="white" stop-opacity="0" />
+                  </linearGradient>
+                  <linearGradient id="glassShineRight" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="white" stop-opacity="0" />
+                    <stop offset="100%" stop-color="white" stop-opacity="0.28" />
+                  </linearGradient>
+                  <linearGradient id="capTint" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="white" stop-opacity="0.22" />
+                    <stop offset="100%" stop-color="white" stop-opacity="0.03" />
+                  </linearGradient>
+                </defs>
+
+                <!-- Leggera tinta semitrasparente parte superiore della capsula -->
+                <path d="M 32 160 L 32 82 A 58 58 0 0 1 148 82 L 148 160 Z" fill="url(#capTint)" />
+
+                <!-- Bordo esterno capsula -->
+                <rect x="30" y="22" width="120" height="276" rx="60" stroke="currentColor" stroke-opacity="0.24" stroke-width="3" />
+
+                <!-- Linea di giunzione centrale (effetto due metà incastrate) -->
+                <path d="M 29 160 Q 90 168 151 160" stroke="currentColor" stroke-opacity="0.30" stroke-width="2.5" stroke-linecap="round" />
+                <path d="M 30 156 Q 90 164 150 156" stroke="white" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round" />
+
+                <!-- Riflesso lucido sinistro (effetto vetro/gelatina) -->
+                <path d="M 46 82 C 46 56 60 40 74 36 C 64 46 57 62 57 82 L 57 238 C 57 256 63 272 72 282 C 58 276 46 260 46 238 Z" fill="url(#glassShineLeft)" />
+
+                <!-- Riflesso sottile destro -->
+                <path d="M 134 90 L 134 230 C 134 246 128 258 122 266 C 127 255 129 242 129 230 L 129 90 C 129 76 126 64 121 54 C 128 62 134 74 134 90 Z" fill="url(#glassShineRight)" />
+
+                <!-- Tacche di misurazione clinica -->
+                <g stroke="currentColor" stroke-opacity="0.22" stroke-width="1.5" stroke-linecap="round">
+                  <line x1="136" y1="240" x2="145" y2="240" />
+                  <line x1="139" y1="200" x2="145" y2="200" />
+                  <line x1="136" y1="120" x2="145" y2="120" />
+                  <line x1="139" y1="80" x2="145" y2="80" />
+                </g>
+              </svg>
+
+              <!-- Badge Percentuale di riempimento -->
+              <div id="percent-badge" class="absolute -bottom-3 px-3 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-md text-xs font-mono font-bold text-slate-700 dark:text-slate-200">
+                0%
+              </div>
+            </div>
+          </div>
+
+          <!-- DISPLAY TIMER & PULSANTI -->
+          <div class="md:col-span-7 flex flex-col items-center md:items-start text-center md:text-left">
+            <p id="drug-name-label" class="text-xs font-bold uppercase tracking-widest text-blue-600 dark:text-cyan-400 mb-1">
+              Principio attivo: Blu Concentrazione
+            </p>
+
+            <!-- Timer Digitale Monospaziato -->
+            <div id="timer-display" class="font-mono text-6xl sm:text-7xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums leading-none my-2">
+              25:00
+            </div>
+
+            <!-- Barra di progresso lineare discreta -->
+            <div class="w-full max-w-sm h-2 rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden mt-2 mb-6">
+              <div id="linear-progress" class="h-full w-0 rounded-full bg-gradient-to-r from-blue-600 to-cyan-400 transition-all duration-300"></div>
+            </div>
+
+            <!-- Pulsanti di controllo principali -->
+            <div class="flex flex-wrap items-center justify-center md:justify-start gap-3 w-full">
+              <!-- Avvia / Riprendi -->
+              <button id="btn-start" type="button" class="flex-1 sm:flex-none min-w-[140px] inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-sm sm:text-base shadow-lg shadow-indigo-500/30 transition-all">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                <span id="btn-start-text">Avvia</span>
+              </button>
+
+              <!-- Pausa -->
+              <button id="btn-pause" type="button" disabled class="flex-1 sm:flex-none min-w-[120px] inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-40 disabled:pointer-events-none text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold text-sm sm:text-base active:scale-[0.98] transition-all">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>
+                <span>Pausa</span>
+              </button>
+
+              <!-- Chiudi / Abbandona -->
+              <button id="btn-close" type="button" disabled class="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-40 disabled:pointer-events-none text-rose-600 dark:text-rose-400 border border-rose-500/25 font-bold text-sm sm:text-base active:scale-[0.98] transition-all">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                <span>Chiudi</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CARD MOTIVAZIONALE E IRONICA SOTTO LA CAPSULA -->
+      <section id="quote-card" class="glass-card rounded-3xl bg-white/85 dark:bg-slate-900/80 border-2 border-indigo-200/80 dark:border-indigo-500/30 shadow-lg p-6 sm:p-8 text-center relative overflow-hidden">
+        <!-- Pulsante discreto per cambiare frase nello stato corrente -->
+        <button id="btn-next-quote" type="button" title="Cambia frase" class="absolute top-4 right-4 p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+        </button>
+
+        <h2 id="quote-title" class="text-2xl sm:text-4xl font-black tracking-tight text-indigo-700 dark:text-indigo-300 mb-3 transition-colors duration-400">
+          Pronto, Francesco?
+        </h2>
+        <p id="quote-text" class="text-base sm:text-xl font-medium text-slate-700 dark:text-slate-200 max-w-2xl mx-auto leading-relaxed">
+          «Riempi la capsula. Il tuo futuro dipende da questa polvere.»
+        </p>
+      </section>
+
+      <!-- STATISTICHE DELLA GIORNATA -->
+      <section class="grid grid-cols-3 gap-3 sm:gap-4 mb-4">
+        <div class="glass-card rounded-2xl bg-white/75 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 p-4 text-center">
+          <p class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Capsule completate</p>
+          <p id="stat-capsules" class="font-mono text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">0</p>
+        </div>
+        <div class="glass-card rounded-2xl bg-white/75 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 p-4 text-center">
+          <p class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Minuti di studio</p>
+          <p id="stat-minutes" class="font-mono text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1">0</p>
+        </div>
+        <div class="glass-card rounded-2xl bg-white/75 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 p-4 text-center">
+          <p class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sessioni abbandonate</p>
+          <p id="stat-abandoned" class="font-mono text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400 mt-1">0</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODALE IMPOSTAZIONI DOSAGGIO -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6">
+      <div class="flex items-center justify-between mb-5">
+        <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Impostazioni Dosaggio</h3>
+        <button id="btn-close-modal" type="button" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label for="input-study" class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">Studio (min)</label>
+            <input id="input-study" type="number" min="1" max="120" value="25" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold text-center text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="input-short" class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">Pausa breve</label>
+            <input id="input-short" type="number" min="1" max="30" value="5" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold text-center text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="input-long" class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">Pausa lunga</label>
+            <input id="input-long" type="number" min="1" max="60" value="15" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold text-center text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Modalità test rapida 1 min -->
+        <div class="p-3.5 rounded-2xl bg-indigo-50/80 dark:bg-indigo-500/10 border border-indigo-200/70 dark:border-indigo-500/20 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-bold text-indigo-800 dark:text-indigo-300">Modalità Test Rapido</p>
+            <p class="text-[11px] text-indigo-600/80 dark:text-indigo-300/70">Imposta 1 minuto per vedere subito la capsula riempirsi.</p>
+          </div>
+          <button id="btn-quick-test" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0 transition">
+            1 min
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button id="btn-reset-stats" type="button" class="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline">
+            Azzera statistiche di oggi
+          </button>
+          <button id="btn-save-settings" type="button" class="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-sm hover:opacity-90 transition">
+            Salva dosaggio
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT APPLICAZIONE -->
+  <script>
+    (() => {
+      // ==========================================
+      // 1. CONFIGURAZIONE FRASI E PRINCIPI ATTIVI
+      // ==========================================
+      const QUOTES = {
+        idle: {
+          title: 'Pronto, Francesco?',
+          lines: [
+            '«Riempi la capsula. Il tuo futuro dipende da questa polvere.»'
+          ]
+        },
+        active: {
+          title: 'Grande Francesco',
+          lines: [
+            '«Ogni granello di polvere è un passo lontano dalla disoccupazione.»',
+            '«Bravo, cazzo. Stai diventando una persona quasi rispettabile.»',
+            '«La laurea non si prende da sola. Grande, ma ora torna a studiare.»',
+            '«Continua così, piccolo tossicodipendente della produttività.»',
+            '«Un altro minuto di studio e potrai finalmente deludere i tuoi genitori con un titolo di studio.»'
+          ]
+        },
+        paused: {
+          title: 'Francesco ?',
+          lines: [
+            '«Ah, scusa. Non sapevo fossi così impegnato a non fare un cazzo.»',
+            '«La polvere non si accumula da sola, genio.»',
+            '«Pausa? Hai già dato tutto? Che carriera straordinaria.»',
+            '«Tranquillo, gli esami si superano per osmosi.»',
+            '«Il tuo futuro professionale ti ringrazia per questa pausa di merda.»'
+          ]
+        },
+        closed: {
+          title: 'Sessione abbandonata',
+          lines: [
+            '«Complimenti, hai appena fallito anche nel tentativo di studiare.»',
+            '«Tua madre pensava di crescere un professionista. Ha cresciuto una notifica.»',
+            '«La capsula aveva più potenziale di te.»',
+            '«Chiudi pure. Tanto il fallimento non ha bisogno di timer.»',
+            '«Anche oggi la laurea ha fatto un passo avanti. Peccato che tu abbia fatto quello indietro.»'
+          ]
+        },
+        completed: {
+          title: 'Dose completata!',
+          lines: [
+            '«Capsula piena al 100%. Per oggi hai evitato il disastro, grande Francesco.»',
+            '«Incredibile, ce l’hai fatta davvero. Ora prenditi una pausa prima di montarti la testa.»'
+          ]
+        }
+      };
+
+      const DRUG_THEMES = {
+        blue: {
+          name: 'Blu Concentrazione',
+          primary: '#2563eb',
+          light: '#38bdf8',
+          grain: '#bae6fd',
+          barClass: 'from-blue-600 to-cyan-400',
+          labelClass: 'text-blue-600 dark:text-cyan-400'
+        },
+        emerald: {
+          name: 'Verde Speranza',
+          primary: '#059669',
+          light: '#2dd4bf',
+          grain: '#a7f3d0',
+          barClass: 'from-emerald-600 to-teal-300',
+          labelClass: 'text-emerald-600 dark:text-emerald-400'
+        },
+        rose: {
+          name: 'Rosso Urgenza',
+          primary: '#e11d48',
+          light: '#fb923c',
+          grain: '#fecdd3',
+          barClass: 'from-rose-600 to-orange-400',
+          labelClass: 'text-rose-600 dark:text-rose-400'
+        },
+        violet: {
+          name: 'Viola Esame',
+          primary: '#7c3aed',
+          light: '#e879f9',
+          grain: '#e9d5ff',
+          barClass: 'from-violet-600 to-fuchsia-400',
+          labelClass: 'text-violet-600 dark:text-fuchsia-400'
+        }
+      };
+
+      // ==========================================
+      // 2. STATO APPLICAZIONE
+      // ==========================================
+      const state = {
+        mode: 'study', // 'study' | 'shortBreak' | 'longBreak'
+        durations: {
+          study: 25 * 60,
+          shortBreak: 5 * 60,
+          longBreak: 15 * 60
+        },
+        remainingSeconds: 25 * 60,
+        status: 'idle', // 'idle' | 'active' | 'paused' | 'closed' | 'completed'
+        drug: 'blue',
+        audioEnabled: true,
+        timerInterval: null,
+        quoteInterval: null,
+        lastQuoteIndex: { active: -1, paused: -1, closed: -1, completed: -1, idle: 0 }
+      };
+
+      // Statistiche giornaliere (salvate in localStorage)
+      const getTodayKey = () => `studiodose_stats_${new Date().toISOString().slice(0, 10)}`;
+      let stats = { capsules: 0, minutes: 0, abandoned: 0 };
+
+      function loadStats() {
+        try {
+          const saved = localStorage.getItem(getTodayKey());
+          if (saved) stats = JSON.parse(saved);
+        } catch (e) { /* ignore storage errors */ }
+        renderStats();
+      }
+
+      function saveStats() {
+        try {
+          localStorage.setItem(getTodayKey(), JSON.stringify(stats));
+        } catch (e) { /* ignore */ }
+        renderStats();
+      }
+
+      // ==========================================
+      // 3. ELEMENTI DOM
+      // ==========================================
+      const el = {
+        ambientBg: document.getElementById('ambient-bg'),
+        brandIcon: document.getElementById('brand-icon'),
+        brandAccent: document.getElementById('brand-accent'),
+        statusBadge: document.getElementById('status-badge'),
+        statusDot: document.getElementById('status-dot'),
+        statusLabel: document.getElementById('status-label'),
+        drugNameLabel: document.getElementById('drug-name-label'),
+        timerDisplay: document.getElementById('timer-display'),
+        linearProgress: document.getElementById('linear-progress'),
+        percentBadge: document.getElementById('percent-badge'),
+        capsuleWrapper: document.getElementById('capsule-wrapper'),
+        canvas: document.getElementById('capsule-canvas'),
+        btnStart: document.getElementById('btn-start'),
+        btnStartText: document.getElementById('btn-start-text'),
+        btnPause: document.getElementById('btn-pause'),
+        btnClose: document.getElementById('btn-close'),
+        quoteCard: document.getElementById('quote-card'),
+        quoteTitle: document.getElementById('quote-title'),
+        quoteText: document.getElementById('quote-text'),
+        btnNextQuote: document.getElementById('btn-next-quote'),
+        statCapsules: document.getElementById('stat-capsules'),
+        statMinutes: document.getElementById('stat-minutes'),
+        statAbandoned: document.getElementById('stat-abandoned'),
+        btnAudio: document.getElementById('btn-audio'),
+        iconAudioOn: document.getElementById('icon-audio-on'),
+        iconAudioOff: document.getElementById('icon-audio-off'),
+        btnTheme: document.getElementById('btn-theme'),
+        iconSun: document.getElementById('icon-sun'),
+        iconMoon: document.getElementById('icon-moon'),
+        btnSettings: document.getElementById('btn-settings'),
+        settingsModal: document.getElementById('settings-modal'),
+        btnCloseModal: document.getElementById('btn-close-modal'),
+        btnSaveSettings: document.getElementById('btn-save-settings'),
+        btnQuickTest: document.getElementById('btn-quick-test'),
+        btnResetStats: document.getElementById('btn-reset-stats'),
+        inputStudy: document.getElementById('input-study'),
+        inputShort: document.getElementById('input-short'),
+        inputLong: document.getElementById('input-long'),
+        modeBtns: document.querySelectorAll('.mode-btn'),
+        drugBtns: document.querySelectorAll('.drug-btn')
+      };
+
+      // ==========================================
+      // 4. WEB AUDIO API (SUONO COMPLETAMENTO)
+      // ==========================================
+      function playCompletionSound() {
+        if (!state.audioEnabled) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx();
+          const notes = [523.25, 659.25, 783.99, 1046.5]; // Do5, Mi5, Sol5, Do6
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.14);
+            gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + idx * 0.14 + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.45);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + idx * 0.14);
+            osc.stop(ctx.currentTime + idx * 0.14 + 0.5);
+          });
+        } catch (e) {
+          // Ignora se bloccato dal browser
+        }
+      }
+
+      // ==========================================
+      // 5. ANIMAZIONE CANVAS CAPSULA & POLVERE
+      // ==========================================
+      const ctx = el.canvas.getContext('2d');
+      let dpr = window.devicePixelRatio || 1;
+      let canvasW = 180;
+      let canvasH = 320;
+      let displayFill = 0; // livello visivo interpolato (0..1)
+      let wavePhase = 0;
+
+      // Particelle di polvere che cadono
+      const particles = [];
+      const MAX_PARTICLES = 55;
+
+      function resizeCanvas() {
+        const rect = el.capsuleWrapper.getBoundingClientRect();
+        canvasW = rect.width || 180;
+        canvasH = rect.height || 320;
+        dpr = window.devicePixelRatio || 1;
+        el.canvas.width = canvasW * dpr;
+        el.canvas.height = canvasH * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function spawnParticle() {
+        // Coordinate normalizzate rispetto alla capsula (x: 30..150 su 180)
+        const scaleX = canvasW / 180;
+        const scaleY = canvasH / 320;
+        return {
+          x: (65 + Math.random() * 50) * scaleX,
+          y: (32 + Math.random() * 25) * scaleY,
+          r: (1.2 + Math.random() * 2.1) * scaleX,
+          vy: (0.9 + Math.random() * 1.4) * scaleY,
+          vx: (Math.random() - 0.5) * 0.45 * scaleX,
+          alpha: 0.45 + Math.random() * 0.55
+        };
+      }
+
+      // Inizializza pool particelle
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        const p = spawnParticle();
+        p.y = Math.random() * 220;
+        particles.push(p);
+      }
+
+      function drawCapsulePath(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.arcTo(x + w, y, x + w, y + r, r);
+        c.lineTo(x + w, y + h - r);
+        c.arcTo(x + w, y + h, x + w - r, y + h, r);
+        c.lineTo(x + r, y + h);
+        c.arcTo(x, y + h, x, y + h - r, r);
+        c.lineTo(x, y + r);
+        c.arcTo(x, y, x + r, y, r);
+        c.closePath();
+      }
+
+      function getTargetFill() {
+        if (state.status === 'closed' || state.status === 'idle') return 0;
+        if (state.status === 'completed') return 1;
+        const total = state.durations[state.mode];
+        return Math.min(1, Math.max(0, (total - state.remainingSeconds) / total));
+      }
+
+      function animateCapsule() {
+        ctx.clearRect(0, 0, canvasW, canvasH);
+
+        const sx = canvasW / 180;
+        const sy = canvasH / 320;
+        const capX = 30 * sx;
+        const capY = 22 * sy;
+        const capW = 120 * sx;
+        const capH = 276 * sy;
+        const capR = 60 * sx;
+
+        const targetFill = getTargetFill();
+        // Interpolazione morbida del livello di riempimento
+        displayFill += (targetFill - displayFill) * 0.08;
+
+        const drug = DRUG_THEMES[state.drug];
+
+        ctx.save();
+        // Clip interno alla capsula
+        drawCapsulePath(ctx, capX + 1.5, capY + 1.5, capW - 3, capH - 3, capR - 1.5);
+        ctx.clip();
+
+        // Sfondo vetro interno leggerissimo
+        const isDark = document.documentElement.classList.contains('dark');
+        ctx.fillStyle = isDark ? 'rgba(30, 41, 59, 0.45)' : 'rgba(241, 245, 249, 0.72)';
+        ctx.fillRect(capX, capY, capW, capH);
+
+        // Calcolo altezza superficie polvere
+        const fillHeight = capH * displayFill;
+        const surfaceY = capY + capH - fillHeight;
+
+        // 1. Particelle che cadono (si muovono SOLO quando il timer è attivo)
+        if (state.status === 'active' || (state.status === 'paused' && displayFill > 0.01)) {
+          if (state.status === 'active') {
+            wavePhase += 0.045;
+          }
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            if (state.status === 'active') {
+              p.y += p.vy;
+              p.x += p.vx + Math.sin(wavePhase + i) * 0.15;
+              // Rigenera quando tocca la superficie della polvere
+              if (p.y >= surfaceY) {
+                Object.assign(p, spawnParticle());
+              }
+            }
+            if (p.y < surfaceY) {
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+              ctx.fillStyle = drug.light;
+              ctx.globalAlpha = p.alpha;
+              ctx.fill();
+            }
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // 2. Corpo della polvere accumulata dal basso verso l'alto
+        if (displayFill > 0.003) {
+          const grad = ctx.createLinearGradient(0, surfaceY, 0, capY + capH);
+          grad.addColorStop(0, drug.light);
+          grad.addColorStop(0.35, drug.primary);
+          grad.addColorStop(1, drug.primary);
+
+          ctx.beginPath();
+          ctx.moveTo(capX, capY + capH);
+          ctx.lineTo(capX, surfaceY);
+
+          // Superficie leggermente ondulata / granulosa
+          const steps = 24;
+          const amp = (state.status === 'active' ? 3.2 : 1.6) * sy;
+          for (let i = 0; i <= steps; i++) {
+            const px = capX + (capW / steps) * i;
+            const py = surfaceY + Math.sin((i / steps) * Math.PI * 2.5 + wavePhase) * amp;
+            ctx.lineTo(px, py);
+          }
+
+          ctx.lineTo(capX + capW, capY + capH);
+          ctx.closePath();
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          // Granelli sottili dentro la polvere per texture realistica
+          ctx.fillStyle = drug.grain;
+          ctx.globalAlpha = 0.25;
+          for (let g = 0; g < 26; g++) {
+            const gx = capX + ((g * 37) % 110) * sx + 5 * sx;
+            const gy = surfaceY + 8 * sy + ((g * 53) % Math.max(10, Math.floor(fillHeight - 10)));
+            if (gy < capY + capH) {
+              ctx.beginPath();
+              ctx.arc(gx, gy, (1 + (g % 2)) * sx, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+        requestAnimationFrame(animateCapsule);
+      }
+
+      // ==========================================
+      // 6. AGGIORNAMENTO UI & PALETTE ADATTIVA
+      // ==========================================
+      function formatTime(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function pickRandomQuote(statusKey) {
+        const group = QUOTES[statusKey] || QUOTES.idle;
+        const lines = group.lines;
+        if (lines.length === 1) return lines[0];
+
+        let idx;
+        do {
+          idx = Math.floor(Math.random() * lines.length);
+        } while (idx === state.lastQuoteIndex[statusKey]);
+
+        state.lastQuoteIndex[statusKey] = idx;
+        return lines[idx];
+      }
+
+      function updateQuoteUI(statusKey) {
+        const group = QUOTES[statusKey] || QUOTES.idle;
+        const line = pickRandomQuote(statusKey);
+
+        el.quoteTitle.textContent = group.title;
+        el.quoteText.textContent = line;
+
+        // Riavvia animazione fade
+        el.quoteText.classList.remove('animate-quote');
+        void el.quoteText.offsetWidth;
+        el.quoteText.classList.add('animate-quote');
+      }
+
+      function applyStateTheme() {
+        const s = state.status;
+        el.capsuleWrapper.classList.toggle('capsule-completed', s === 'completed');
+
+        // Stili adattivi per ogni stato
+        const themes = {
+          idle: {
+            ambient: 'bg-[radial-gradient(ellipse_at_top,_rgba(99,102,241,0.14),_transparent_60%)] dark:bg-[radial-gradient(ellipse_at_top,_rgba(99,102,241,0.22),_transparent_60%)]',
+            badge: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 border-indigo-200/70 dark:border-indigo-500/30',
+            dot: 'bg-indigo-500',
+            label: 'In attesa',
+            cardBorder: 'border-indigo-200/80 dark:border-indigo-500/30',
+            titleColor: 'text-indigo-700 dark:text-indigo-300',
+            brandBg: 'bg-indigo-600 shadow-indigo-500/25',
+            brandText: 'text-indigo-600 dark:text-indigo-400'
+          },
+          active: {
+            ambient: 'bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.16),_transparent_60%)] dark:bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.24),_transparent_60%)]',
+            badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-500/30',
+            dot: 'bg-emerald-500 dot-pulse',
+            label: 'In corso — Concentrazione',
+            cardBorder: 'border-emerald-300/80 dark:border-emerald-500/40',
+            titleColor: 'text-emerald-600 dark:text-emerald-400',
+            brandBg: 'bg-emerald-600 shadow-emerald-500/25',
+            brandText: 'text-emerald-600 dark:text-emerald-400'
+          },
+          paused: {
+            ambient: 'bg-[radial-gradient(ellipse_at_top,_rgba(245,158,11,0.18),_transparent_60%)] dark:bg-[radial-gradient(ellipse_at_top,_rgba(245,158,11,0.24),_transparent_60%)]',
+            badge: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 border-amber-200/80 dark:border-amber-500/30',
+            dot: 'bg-amber-500',
+            label: 'In pausa',
+            cardBorder: 'border-amber-300/90 dark:border-amber-500/40',
+            titleColor: 'text-amber-600 dark:text-amber-400',
+            brandBg: 'bg-amber-500 shadow-amber-500/25',
+            brandText: 'text-amber-600 dark:text-amber-400'
+          },
+          closed: {
+            ambient: 'bg-[radial-gradient(ellipse_at_top,_rgba(225,29,72,0.18),_transparent_60%)] dark:bg-[radial-gradient(ellipse_at_top,_rgba(225,29,72,0.26),_transparent_60%)]',
+            badge: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 border-rose-200/80 dark:border-rose-500/30',
+            dot: 'bg-rose-500',
+            label: 'Sessione chiusa',
+            cardBorder: 'border-rose-300/90 dark:border-rose-500/40',
+            titleColor: 'text-rose-600 dark:text-rose-400',
+            brandBg: 'bg-rose-600 shadow-rose-500/25',
+            brandText: 'text-rose-600 dark:text-rose-400'
+          },
+          completed: {
+            ambient: 'bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.22),_transparent_65%)] dark:bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.30),_transparent_65%)]',
+            badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40',
+            dot: 'bg-emerald-500',
+            label: 'Dose completata!',
+            cardBorder: 'border-emerald-400 dark:border-emerald-500/50',
+            titleColor: 'text-emerald-600 dark:text-emerald-400',
+            brandBg: 'bg-emerald-600 shadow-emerald-500/30',
+            brandText: 'text-emerald-600 dark:text-emerald-400'
+          }
+        };
+
+        const t = themes[s] || themes.idle;
+        el.ambientBg.className = `fixed inset-0 -z-10 pointer-events-none transition-all duration-700 ${t.ambient}`;
+        el.statusBadge.className = `inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors duration-400 ${t.badge}`;
+        el.statusDot.className = `w-2 h-2 rounded-full ${t.dot}`;
+        el.statusLabel.textContent = t.label;
+        el.quoteCard.className = `glass-card rounded-3xl bg-white/85 dark:bg-slate-900/80 border-2 shadow-lg p-6 sm:p-8 text-center relative overflow-hidden ${t.cardBorder}`;
+        el.quoteTitle.className = `text-2xl sm:text-4xl font-black tracking-tight mb-3 transition-colors duration-400 ${t.titleColor}`;
+        el.brandIcon.className = `w-10 h-10 rounded-2xl text-white flex items-center justify-center shadow-lg transition-colors duration-500 ${t.brandBg}`;
+        el.brandAccent.className = `transition-colors duration-500 ${t.brandText}`;
+      }
+
+      function renderTimer() {
+        el.timerDisplay.textContent = formatTime(state.remainingSeconds);
+        const pct = Math.round(getTargetFill() * 100);
+        el.percentBadge.textContent = `${pct}%`;
+        el.linearProgress.style.width = `${pct}%`;
+
+        // Aggiorna titolo scheda browser
+        if (state.status === 'active') {
+          document.title = `${formatTime(state.remainingSeconds)} — StudioDose`;
+        } else {
+          document.title = 'StudioDose — Pomodoro per Francesco';
+        }
+      }
+
+      function renderControls() {
+        const s = state.status;
+        if (s === 'active') {
+          el.btnStart.disabled = true;
+          el.btnStart.classList.add('opacity-50', 'pointer-events-none');
+          el.btnStartText.textContent = 'In corso';
+          el.btnPause.disabled = false;
+          el.btnClose.disabled = false;
+        } else if (s === 'paused') {
+          el.btnStart.disabled = false;
+          el.btnStart.classList.remove('opacity-50', 'pointer-events-none');
+          el.btnStartText.textContent = 'Riprendi';
+          el.btnPause.disabled = true;
+          el.btnClose.disabled = false;
+        } else {
+          el.btnStart.disabled = false;
+          el.btnStart.classList.remove('opacity-50', 'pointer-events-none');
+          el.btnStartText.textContent = s === 'completed' ? 'Nuova dose' : 'Avvia';
+          el.btnPause.disabled = true;
+          el.btnClose.disabled = true;
+        }
+      }
+
+      function renderStats() {
+        el.statCapsules.textContent = stats.capsules;
+        el.statMinutes.textContent = stats.minutes;
+        el.statAbandoned.textContent = stats.abandoned;
+      }
+
+      // ==========================================
+      // 7. LOGICA TIMER POMODORO
+      // ==========================================
+      function clearIntervals() {
+        if (state.timerInterval) {
+          clearInterval(state.timerInterval);
+          state.timerInterval = null;
+        }
+        if (state.quoteInterval) {
+          clearInterval(state.quoteInterval);
+          state.quoteInterval = null;
+        }
+      }
+
+      function startTimer() {
+        if (state.status === 'completed' || state.status === 'closed') {
+          state.remainingSeconds = state.durations[state.mode];
+        }
+        state.status = 'active';
+        applyStateTheme();
+        updateQuoteUI('active');
+        renderControls();
+        renderTimer();
+
+        clearIntervals();
+        state.timerInterval = setInterval(() => {
+          if (state.remainingSeconds > 0) {
+            state.remainingSeconds--;
+            renderTimer();
+          }
+          if (state.remainingSeconds <= 0) {
+            completeTimer();
+          }
+        }, 1000);
+
+        // Cambia frase automaticamente ogni 22 secondi durante lo studio
+        state.quoteInterval = setInterval(() => {
+          if (state.status === 'active') {
+            updateQuoteUI('active');
+          }
+        }, 22000);
+      }
+
+      function pauseTimer() {
+        if (state.status !== 'active') return;
+        clearIntervals();
+        state.status = 'paused';
+        applyStateTheme();
+        updateQuoteUI('paused');
+        renderControls();
+        renderTimer();
+      }
+
+      function closeTimer() {
+        if (state.status !== 'active' && state.status !== 'paused') return;
+        clearIntervals();
+        state.status = 'closed';
+        state.remainingSeconds = state.durations[state.mode];
+
+        // Incrementa contatore ironico sessioni abbandonate
+        stats.abandoned += 1;
+        saveStats();
+
+        applyStateTheme();
+        updateQuoteUI('closed');
+        renderControls();
+        renderTimer();
+      }
+
+      function completeTimer() {
+        clearIntervals();
+        state.status = 'completed';
+        state.remainingSeconds = 0;
+
+        if (state.mode === 'study') {
+          stats.capsules += 1;
+          stats.minutes += Math.round(state.durations.study / 60);
+          saveStats();
+        }
+
+        playCompletionSound();
+        applyStateTheme();
+        updateQuoteUI('completed');
+        renderControls();
+        renderTimer();
+      }
+
+      function switchMode(newMode) {
+        clearIntervals();
+        state.mode = newMode;
+        state.status = 'idle';
+        state.remainingSeconds = state.durations[newMode];
+
+        el.modeBtns.forEach((btn) => {
+          const active = btn.dataset.mode === newMode;
+          btn.className = active
+            ? 'mode-btn px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+            : 'mode-btn px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all';
+        });
+
+        applyStateTheme();
+        updateQuoteUI('idle');
+        renderControls();
+        renderTimer();
+      }
+
+      function setDrugTheme(drugKey) {
+        state.drug = drugKey;
+        const drug = DRUG_THEMES[drugKey];
+        el.drugNameLabel.textContent = `Principio attivo: ${drug.name}`;
+        el.drugNameLabel.className = `text-xs font-bold uppercase tracking-widest mb-1 ${drug.labelClass}`;
+        el.linearProgress.className = `h-full rounded-full bg-gradient-to-r transition-all duration-300 ${drug.barClass}`;
+
+        el.drugBtns.forEach((btn) => {
+          const isSelected = btn.dataset.drug === drugKey;
+          btn.classList.toggle('ring-2', isSelected);
+          btn.classList.toggle('opacity-75', !isSelected);
+        });
+      }
+
+      // ==========================================
+      // 8. EVENT LISTENERS
+      // ==========================================
+      el.btnStart.addEventListener('click', startTimer);
+      el.btnPause.addEventListener('click', pauseTimer);
+      el.btnClose.addEventListener('click', closeTimer);
+      el.btnNextQuote.addEventListener('click', () => updateQuoteUI(state.status));
+
+      el.modeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+      });
+
+      el.drugBtns.forEach((btn) => {
+        btn.addEventListener('click', () => setDrugTheme(btn.dataset.drug));
+      });
+
+      // Toggle Audio
+      el.btnAudio.addEventListener('click', () => {
+        state.audioEnabled = !state.audioEnabled;
+        el.iconAudioOn.classList.toggle('hidden', !state.audioEnabled);
+        el.iconAudioOff.classList.toggle('hidden', state.audioEnabled);
+      });
+
+      // Toggle Tema Chiaro/Scuro
+      function applyDarkMode(isDark) {
+        document.documentElement.classList.toggle('dark', isDark);
+        el.iconSun.classList.toggle('hidden', !isDark);
+        el.iconMoon.classList.toggle('hidden', isDark);
+        try {
+          localStorage.setItem('studiodose_dark', isDark ? '1' : '0');
+        } catch (e) {}
+      }
+
+      el.btnTheme.addEventListener('click', () => {
+        const isDark = !document.documentElement.classList.contains('dark');
+        applyDarkMode(isDark);
+      });
+
+      // Modale Impostazioni
+      function openSettings() {
+        el.inputStudy.value = Math.round(state.durations.study / 60);
+        el.inputShort.value = Math.round(state.durations.shortBreak / 60);
+        el.inputLong.value = Math.round(state.durations.longBreak / 60);
+        el.settingsModal.classList.remove('hidden');
+        el.settingsModal.classList.add('flex');
+      }
+
+      function closeSettings() {
+        el.settingsModal.classList.add('hidden');
+        el.settingsModal.classList.remove('flex');
+      }
+
+      el.btnSettings.addEventListener('click', openSettings);
+      el.btnCloseModal.addEventListener('click', closeSettings);
+      el.settingsModal.addEventListener('click', (e) => {
+        if (e.target === el.settingsModal) closeSettings();
+      });
+
+      el.btnQuickTest.addEventListener('click', () => {
+        el.inputStudy.value = 1;
+      });
+
+      el.btnSaveSettings.addEventListener('click', () => {
+        const sMin = Math.min(120, Math.max(1, parseInt(el.inputStudy.value, 10) || 25));
+        const shMin = Math.min(30, Math.max(1, parseInt(el.inputShort.value, 10) || 5));
+        const lMin = Math.min(60, Math.max(1, parseInt(el.inputLong.value, 10) || 15));
+
+        state.durations.study = sMin * 60;
+        state.durations.shortBreak = shMin * 60;
+        state.durations.longBreak = lMin * 60;
+
+        switchMode(state.mode);
+        closeSettings();
+      });
+
+      el.btnResetStats.addEventListener('click', () => {
+        stats = { capsules: 0, minutes: 0, abandoned: 0 };
+        saveStats();
+        closeSettings();
+      });
+
+      // ==========================================
+      // 9. INIZIALIZZAZIONE
+      // ==========================================
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('load', () => {
+        // Ripristina preferenza tema
+        try {
+          const savedDark = localStorage.getItem('studiodose_dark');
+          if (savedDark === '1') applyDarkMode(true);
+        } catch (e) {}
+
+        loadStats();
+        setDrugTheme('blue');
+        applyStateTheme();
+        renderControls();
+        renderTimer();
+        resizeCanvas();
+        animateCapsule();
+      });
+    })();
+  </script>
+</body>
+</html>
